@@ -311,8 +311,22 @@ describe('listarTecnicos', () => {
 
     const tecnicos = await listarTecnicos();
 
-    expect(get).toHaveBeenCalledWith('/usuarios', { params: { rol: 'TECNICO' } });
+    expect(get).toHaveBeenCalledWith('/usuarios', { params: { rol: 'TECNICO', limit: 50 } });
     expect(tecnicos[0].rol.nombre_rol).toBe('TECNICO');
+  });
+
+  it('devuelve un arreglo cuando TI2 responde la lista paginada { datos }', async () => {
+    get.mockResolvedValueOnce({
+      datos: [usuarioTecnico],
+      totalItems: 1,
+      currentPage: 1,
+      limit: 50,
+      totalPages: 1,
+    });
+
+    const tecnicos = await listarTecnicos();
+
+    expect(tecnicos).toEqual([usuarioTecnico]);
   });
 });
 

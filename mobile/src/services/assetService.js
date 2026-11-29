@@ -1,10 +1,44 @@
 import { ApiError, get } from '../api/client';
+import { extraerLista } from '../api/listas';
 
 // Servicio de activos (RF2, RF6). Usa las rutas del contrato OpenAPI v1.3.0.
 // Guarda en memoria los activos ya consultados para no repetir peticiones:
 // al volver a escanear el mismo equipo, la ficha se abre sin esperar al servidor.
 
 const cache = new Map();
+
+// TI2 entrega algunos activos en camelCase (id, codigoQr, numeroSerie) y con
+// categoría, estado y ubicación como texto. La app usa los nombres del
+// contrato: se completan sin borrar los campos originales.
+const NOMBRES_DEL_CONTRATO = [
+  ['id_activo', 'id'],
+  ['codigo_qr', 'codigoQr'],
+  ['numero_serie', 'numeroSerie'],
+];
+
+const TEXTO_A_OBJETO = [
+  ['categoria', 'nombre_categoria'],
+  ['estado', 'nombre_estado'],
+  ['ubicacion', 'nombre_espacio'],
+];
+
+export function normalizarActivo(activo) {
+  if (!activo || typeof activo !== 'object') return activo;
+
+  const normalizado = { ...activo };
+
+  NOMBRES_DEL_CONTRATO.forEach(([campo, alias]) => {
+    if (normalizado[campo] === undefined && activo[alias] !== undefined) {
+      normalizado[campo] = activo[alias];
+    }
+  });
+
+  TEXTO_A_OBJETO.forEach(([campo, nombre]) => {
+    if (typeof activo[campo] === 'string') normalizado[campo] = { [nombre]: activo[campo] };
+  });
+
+  return normalizado;
+}
 
 // Formato de los identificadores del contrato (RNF7: claves primarias UUID).
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,15 +71,15 @@ export async function obtenerActivoPorCodigoQr(codigoQr) {
 
   const activo = await get(`/activos/codigo-qr/${encodeURIComponent(codigoQr)}`);
 
-  return guardarEnCache(activo);
+  return guardarEnCache(normalizarActivo(activo));
 }
 
 // Busqueda manual: se usa cuando el QR no se puede leer o no esta registrado.
 // No lee de la cache, porque los resultados cambian, pero si la alimenta.
+// El mock responde un arreglo y TI2 una pagina { datos }: siempre sale un arreglo.
 export async function buscarActivos(busqueda, limite = 20) {
-  const resultados = await get('/activos', { params: { busqueda, limite } });
-
-  if (!Array.isArray(resultados)) return [];
+  const respuesta = await get('/activos', { params: { busqueda, limite } });
+  const resultados = extraerLista(respuesta).map(normalizarActivo);
 
   resultados.forEach(guardarEnCache);
 
@@ -60,7 +94,7 @@ export async function obtenerActivoPorId(idActivo) {
 
   const activo = await get(`/activos/${idActivo}`);
 
-  return guardarEnCache(activo);
+  return guardarEnCache(normalizarActivo(activo));
 }
 
 // Historial de fallas de la ficha del activo (RF2, RF6).

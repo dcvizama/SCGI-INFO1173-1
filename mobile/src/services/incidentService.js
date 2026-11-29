@@ -1,4 +1,5 @@
 import { ApiError, get, patch, post } from '../api/client';
+import { extraerLista } from '../api/listas';
 import { MAX_FOTOS, subirImagen } from './cloudinaryService';
 
 // Servicio de incidencias. Usa las rutas del contrato OpenAPI v1.3.0.
@@ -168,8 +169,14 @@ export async function listarIncidencias(filtros = {}) {
 }
 
 // GET /usuarios?rol=TECNICO. Opciones del selector de técnico al asignar (RF5).
+// TI2 la pagina (15 por defecto): se piden 50, su máximo. El mock ignora
+// el límite. El selector siempre recibe un arreglo.
+export const LIMITE_TECNICOS = 50;
+
 export async function listarTecnicos() {
-  return get('/usuarios', { params: { rol: 'TECNICO' } });
+  const respuesta = await get('/usuarios', { params: { rol: 'TECNICO', limit: LIMITE_TECNICOS } });
+
+  return extraerLista(respuesta);
 }
 
 // PATCH /incidencias/{id_incidencia}/clasificacion (RF5). El supervisor fija la

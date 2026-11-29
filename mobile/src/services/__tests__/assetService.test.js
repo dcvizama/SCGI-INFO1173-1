@@ -2,6 +2,7 @@ import {
   buscarActivos,
   esUuid,
   limpiarCache,
+  normalizarActivo,
   obtenerActivoPorCodigoQr,
   obtenerActivoPorId,
   obtenerHistorialFallas,
@@ -18,6 +19,18 @@ jest.mock('../../api/client', () => {
     get: jest.fn(),
   };
 });
+
+// Activo como lo entrega la búsqueda de TI2: camelCase y textos.
+const activoTi2 = {
+  id: 'c9a1b2c3-4444-4d5e-8f6a-2d7b5a9c0e99',
+  codigoQr: 'UCT-PRJ-01',
+  nombre: 'Proyector laboratorio',
+  categoria: 'AUDIOVISUAL',
+  estado: 'OPERATIVO',
+  ubicacion: 'Laboratorio 2',
+  modelo: 'EB-X06',
+  numeroSerie: 'PRJ-0001',
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -81,6 +94,32 @@ describe('assetService', () => {
     expect(activo).toEqual(activoProyector);
   });
 
+  it('lee la busqueda paginada de TI2 y completa los nombres del contrato', async () => {
+    get.mockResolvedValue({ valido: true, totalItems: 1, currentPage: 1, datos: [activoTi2] });
+
+    const [activo] = await buscarActivos('proyector');
+
+    expect(activo).toMatchObject({
+      id_activo: activoTi2.id,
+      codigo_qr: 'UCT-PRJ-01',
+      numero_serie: 'PRJ-0001',
+      categoria: { nombre_categoria: 'AUDIOVISUAL' },
+      estado: { nombre_estado: 'OPERATIVO' },
+      ubicacion: { nombre_espacio: 'Laboratorio 2' },
+    });
+    expect(activo.codigoQr).toBe('UCT-PRJ-01');
+  });
+
+  it('deja en la cache los activos de TI2 con su codigo_qr', async () => {
+    get.mockResolvedValue({ datos: [activoTi2] });
+
+    await buscarActivos('proyector');
+    const activo = await obtenerActivoPorCodigoQr('UCT-PRJ-01');
+
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(activo.id_activo).toBe(activoTi2.id);
+  });
+
   it('busca el activo por su id cuando no esta en la cache', async () => {
     get.mockResolvedValue(activoComputador);
 
@@ -88,6 +127,16 @@ describe('assetService', () => {
 
     expect(get).toHaveBeenCalledWith(`/activos/${activoComputador.id_activo}`);
     expect(activo).toEqual(activoComputador);
+  });
+});
+
+describe('normalizarActivo', () => {
+  it('deja igual un activo que ya viene con los nombres del contrato (mock)', () => {
+    expect(normalizarActivo(activoProyector)).toEqual(activoProyector);
+  });
+
+  it('no falla si la API no devuelve un activo', () => {
+    expect(normalizarActivo(null)).toBeNull();
   });
 });
 

@@ -56,7 +56,7 @@ describe('las rutas nuevas siguen a la conmutación de baseURL', () => {
     const urls = await urlsDeLasRutasNuevas(app);
 
     expect(urls).toEqual([
-      `${MOCK}/v1/usuarios?rol=TECNICO`,
+      `${MOCK}/v1/usuarios?rol=TECNICO&limit=50`,
       `${MOCK}/v1/activos/${ID_ACTIVO}/historial-fallas?limite=20`,
       `${MOCK}/v1/incidencias/${ID_INCIDENCIA}/estado`,
       `${MOCK}/v1/estados-incidencia/transiciones`,
