@@ -1,6 +1,7 @@
 import {
   buscarActivos,
   esUuid,
+  historialDesdeIncidencias,
   limpiarCache,
   normalizarActivo,
   obtenerActivoPorCodigoQr,
@@ -221,6 +222,79 @@ describe('obtenerHistorialFallas (RF2, RF6)', () => {
 
     await expect(obtenerHistorialFallas(activoComputador.id_activo)).rejects.toMatchObject({
       status: 404,
+    });
+  });
+});
+
+describe('historialDesdeIncidencias (acuerdo con TI2)', () => {
+  const ID_ACTIVO = activoProyector.id_activo;
+
+  // Incidencias como las entrega TI2: estado sin es_final y el cierre en la orden.
+  const resuelta = {
+    id_incidencia: 'inc-1',
+    titulo: 'No enciende',
+    prioridad: 'alta',
+    estado: { id_estado: 3, nombre_estado: 'Resuelta' },
+    fecha_creacion: '2026-11-20T10:00:00Z',
+    orden_trabajo: { fecha_cierre: '2026-11-21T09:00:00Z' },
+  };
+  const reportada = {
+    id_incidencia: 'inc-2',
+    titulo: 'Imagen borrosa',
+    prioridad: 'media',
+    estado: { id_estado: 1, nombre_estado: 'Reportada' },
+    fecha_creacion: '2026-11-28T15:00:00Z',
+    orden_trabajo: null,
+  };
+
+  it('arma el historial desde GET /incidencias?id_activo= con la forma de la pantalla', async () => {
+    get.mockResolvedValue([resuelta, reportada]);
+
+    const historial = await historialDesdeIncidencias(ID_ACTIVO);
+
+    expect(get).toHaveBeenCalledWith('/incidencias', {
+      params: { id_activo: ID_ACTIVO, limite: 50 },
+    });
+    expect(historial.id_activo).toBe(ID_ACTIVO);
+    expect(historial.total_fallas).toBe(2);
+    expect(historial.fallas_abiertas).toBe(1);
+    expect(historial.fallas.map((f) => f.id_incidencia)).toEqual(['inc-2', 'inc-1']);
+    expect(historial.fallas[1].fecha_cierre).toBe('2026-11-21T09:00:00Z');
+    expect(historial.fallas[0].fecha_cierre).toBeNull();
+  });
+
+  it('usa es_final cuando el backend lo informa', async () => {
+    get.mockResolvedValue([
+      { ...reportada, estado: { id_estado: 8, nombre_estado: 'Cerrada', es_final: true } },
+      { ...resuelta, estado: { id_estado: 6, nombre_estado: 'Resuelta', es_final: false } },
+    ]);
+
+    const historial = await historialDesdeIncidencias(ID_ACTIVO);
+
+    expect(historial.fallas_abiertas).toBe(1);
+  });
+
+  it('acepta la lista paginada y entrega solo las fallas del limite', async () => {
+    get.mockResolvedValue({
+      data: [resuelta, reportada, { ...reportada, id_incidencia: 'inc-3' }],
+    });
+
+    const historial = await historialDesdeIncidencias(ID_ACTIVO, 2);
+
+    expect(historial.total_fallas).toBe(3);
+    expect(historial.fallas).toHaveLength(2);
+  });
+
+  it('devuelve un historial vacio si el activo no tiene incidencias', async () => {
+    get.mockResolvedValue([]);
+
+    const historial = await historialDesdeIncidencias(ID_ACTIVO);
+
+    expect(historial).toEqual({
+      id_activo: ID_ACTIVO,
+      total_fallas: 0,
+      fallas_abiertas: 0,
+      fallas: [],
     });
   });
 });

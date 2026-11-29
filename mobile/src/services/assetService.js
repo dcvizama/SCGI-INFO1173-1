@@ -1,4 +1,5 @@
 import { ApiError, get } from '../api/client';
+import { API_DESTINO, DESTINOS } from '../api/config';
 import { extraerLista } from '../api/listas';
 
 // Servicio de activos (RF2, RF6). Usa las rutas del contrato OpenAPI v1.3.0.
@@ -97,6 +98,49 @@ export async function obtenerActivoPorId(idActivo) {
   return guardarEnCache(normalizarActivo(activo));
 }
 
+// Las fallas de TI2 se cuentan sobre las últimas 50 incidencias del activo,
+// el máximo que acepta GET /incidencias.
+export const LIMITE_CONSULTA_FALLAS = 50;
+
+function fechaDeCierre(incidencia) {
+  return incidencia.fecha_cierre ?? incidencia.orden_trabajo?.fecha_cierre ?? null;
+}
+
+// Una falla sigue abierta si su estado no es final. Si el backend no informa
+// es_final, cuenta como cerrada la que tiene fecha de cierre.
+function estaAbierta(falla) {
+  if (typeof falla.estado?.es_final === 'boolean') return !falla.estado.es_final;
+
+  return !falla.fecha_cierre;
+}
+
+// Historial de fallas armado desde GET /incidencias?id_activo= (acordado con
+// TI2, que no tiene /activos/{id}/historial-fallas). Devuelve la misma forma
+// que esa ruta, para que la pantalla no cambie.
+export async function historialDesdeIncidencias(idActivo, limite = 20) {
+  const respuesta = await get('/incidencias', {
+    params: { id_activo: idActivo, limite: LIMITE_CONSULTA_FALLAS },
+  });
+
+  const fallas = extraerLista(respuesta)
+    .map((incidencia) => ({
+      id_incidencia: incidencia.id_incidencia,
+      titulo: incidencia.titulo,
+      prioridad: incidencia.prioridad,
+      estado: incidencia.estado,
+      fecha_creacion: incidencia.fecha_creacion,
+      fecha_cierre: fechaDeCierre(incidencia),
+    }))
+    .sort((a, b) => String(b.fecha_creacion ?? '').localeCompare(String(a.fecha_creacion ?? '')));
+
+  return {
+    id_activo: idActivo,
+    total_fallas: fallas.length,
+    fallas_abiertas: fallas.filter(estaAbierta).length,
+    fallas: fallas.slice(0, limite),
+  };
+}
+
 // Historial de fallas de la ficha del activo (RF2, RF6).
 // GET /activos/{id_activo}/historial-fallas -> HistorialFallasActivo:
 // { id_activo, total_fallas, fallas_abiertas, fallas: ResumenFalla[] },
@@ -105,6 +149,8 @@ export async function obtenerActivoPorId(idActivo) {
 //   lanza un ApiError de tipo 'datos' sin llamar a la API.
 // - No usa la cache, porque el historial cambia con cada cambio de estado.
 // - Si el activo no existe, client.js lanza un ApiError con status 404.
+// - Con destino ti2 se arma desde las incidencias del activo, porque TI2 no
+//   tiene esta ruta. El mock la mantiene, con la fecha de cierre de cada falla.
 export async function obtenerHistorialFallas(idActivo, limite = 20) {
   if (!esUuid(idActivo)) {
     throw new ApiError({
@@ -112,6 +158,8 @@ export async function obtenerHistorialFallas(idActivo, limite = 20) {
       tipo: 'datos',
     });
   }
+
+  if (API_DESTINO === DESTINOS.TI2) return historialDesdeIncidencias(idActivo, limite);
 
   const historial = await get(`/activos/${encodeURIComponent(idActivo)}/historial-fallas`, {
     params: { limite },

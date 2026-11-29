@@ -74,6 +74,8 @@ describe('las rutas nuevas siguen a la conmutación de baseURL', () => {
     const urls = await urlsDeLasRutasNuevas(app);
 
     expect(urls.every((url) => url.startsWith(`${TI2}/v1/`))).toBe(true);
+    // TI2 no tiene /historial-fallas: el historial sale de sus incidencias.
+    expect(urls[1]).toBe(`${TI2}/v1/incidencias?id_activo=${ID_ACTIVO}&limite=50`);
   });
 
   it('con un microservicio de notificaciones propio, solo esas rutas van a él', async () => {
