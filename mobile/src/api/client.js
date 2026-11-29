@@ -11,6 +11,11 @@ import { raizDeRuta } from './config';
 const API_VERSION = 'v1';
 const TIMEOUT_MS = 15000;
 
+// Identifica a la app ante la API. Acordado con TI2: con esta cabecera el
+// login devuelve el refreshToken en el JSON (a la web se lo entrega en una
+// cookie). El mock la ignora.
+const TIPO_CLIENTE = 'mobile';
+
 // URL base (raíz del servicio + versión) de una ruta del contrato.
 export function urlBase(ruta) {
   return `${raizDeRuta(ruta)}/${API_VERSION}`;
@@ -72,8 +77,14 @@ function mensajePorEstado(status) {
       return 'No encontramos lo que buscabas.';
     case 409:
       return 'La acción no es válida para el estado actual.';
+    // TI2 limita el inicio de sesión a 5 intentos cada 15 minutos por IP.
+    case 429:
+      return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
     case 500:
       return 'El servidor tuvo un problema. Intenta más tarde.';
+    // TI2 responde 503 cuando bloquea temporalmente los cambios (kill switch).
+    case 503:
+      return 'El servicio no está disponible por el momento. Intenta más tarde.';
     default:
       return `La petición falló con el código ${status}.`;
   }
@@ -143,7 +154,7 @@ async function request(ruta, opciones = {}) {
     });
   }
 
-  const headers = { Accept: 'application/json' };
+  const headers = { Accept: 'application/json', 'X-Client-Type': TIPO_CLIENTE };
 
   if (!sinSesion) {
     const token = await getToken();
