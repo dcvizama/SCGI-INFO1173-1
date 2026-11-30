@@ -1,4 +1,4 @@
-import { getToken } from '../storage/secureStorage';
+import { getRefreshToken, getToken, saveRefreshToken, saveToken } from '../storage/secureStorage';
 import { raizDeRuta } from './config';
 
 // Cliente HTTP de la app: todas las peticiones a la API pasan por aquí.
@@ -51,6 +51,50 @@ let alPerderSesion = null;
 
 export function setOnUnauthorized(callback) {
   alPerderSesion = callback;
+}
+
+// Renovación del token (TI2). El token de acceso dura 15 minutos; cuando una
+// ruta protegida responde 401, la app canjea el refreshToken por un token
+// nuevo y repite la petición una sola vez. Si no hay refreshToken (mock) o
+// TI2 lo rechaza, la sesión se cierra como antes.
+const RUTA_RENOVAR_TOKEN = '/autenticacion/renovar-token';
+
+// Si varias peticiones reciben 401 a la vez, todas esperan la misma renovación.
+let renovacionEnCurso = null;
+
+export function renovarToken() {
+  if (!renovacionEnCurso) {
+    renovacionEnCurso = pedirTokenNuevo().finally(() => {
+      renovacionEnCurso = null;
+    });
+  }
+
+  return renovacionEnCurso;
+}
+
+// Devuelve el token nuevo, o null si no se pudo renovar.
+async function pedirTokenNuevo() {
+  try {
+    const refreshToken = await getRefreshToken();
+    if (!refreshToken) return null;
+
+    const respuesta = await request(RUTA_RENOVAR_TOKEN, {
+      metodo: 'POST',
+      cuerpo: { refreshToken },
+      sinSesion: true,
+    });
+
+    const tokenNuevo = respuesta?.accessToken ?? respuesta?.token;
+    if (!tokenNuevo) return null;
+
+    await saveToken(tokenNuevo);
+    // Por si TI2 empieza a rotar el refreshToken en cada renovación.
+    if (respuesta?.refreshToken) await saveRefreshToken(respuesta.refreshToken);
+
+    return tokenNuevo;
+  } catch {
+    return null;
+  }
 }
 
 function construirUrl(ruta, params) {
@@ -153,6 +197,7 @@ async function request(ruta, opciones = {}) {
     params,
     sinSesion = false, // true en el login: no lleva token ni cierra sesión al fallar
     timeout = TIMEOUT_MS,
+    reintento = false, // true en la repetición tras renovar el token: no renueva de nuevo
   } = opciones;
 
   const url = construirUrl(ruta, params);
@@ -187,8 +232,12 @@ async function request(ruta, opciones = {}) {
   const datos = await leerCuerpo(respuesta);
 
   if (!respuesta.ok) {
-    if (respuesta.status === 401 && !sinSesion && alPerderSesion) {
-      await alPerderSesion();
+    if (respuesta.status === 401 && !sinSesion) {
+      if (!reintento && (await renovarToken())) {
+        return request(ruta, { ...opciones, reintento: true });
+      }
+
+      if (alPerderSesion) await alPerderSesion();
     }
 
     throw new ApiError({

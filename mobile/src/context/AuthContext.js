@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { setOnUnauthorized } from '../api/client';
+import { renovarToken, setOnUnauthorized } from '../api/client';
 import { iniciarSesion, obtenerUsuarioActual } from '../services/authService';
 import { darDeBajaDispositivo } from '../services/notificationService';
-import { deleteToken, getToken, saveToken } from '../storage/secureStorage';
+import { deleteToken, getToken, saveRefreshToken, saveToken } from '../storage/secureStorage';
 import { isTokenExpired } from '../utils/jwt';
 
 const AuthContext = createContext(null);
@@ -28,18 +28,24 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     async function restaurarSesion() {
       try {
-        const guardado = await getToken();
+        let vigente = await getToken();
 
-        if (!guardado) return;
+        if (!vigente) return;
 
-        if (isTokenExpired(guardado)) {
-          await deleteToken();
-          return;
+        // El token de TI2 dura 15 minutos: si venció mientras la app estaba
+        // cerrada, se intenta renovar con el refreshToken antes de descartarlo.
+        if (isTokenExpired(vigente)) {
+          vigente = await renovarToken();
+
+          if (!vigente) {
+            await deleteToken();
+            return;
+          }
         }
 
         const usuario = await obtenerUsuarioActual();
 
-        setToken(guardado);
+        setToken(vigente);
         setUser(usuario);
       } catch (error) {
         // Sin red no sabemos si el token sigue valiendo: se conserva para
@@ -61,6 +67,8 @@ export function AuthProvider({ children }) {
     const sesion = await iniciarSesion(correo, contrasena);
 
     await saveToken(sesion.token);
+    // Solo TI2 entrega refreshToken (con la cabecera X-Client-Type: mobile).
+    if (sesion.refreshToken) await saveRefreshToken(sesion.refreshToken);
     setToken(sesion.token);
     setUser(sesion.usuario);
     return sesion.usuario;
