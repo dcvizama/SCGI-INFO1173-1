@@ -64,12 +64,13 @@ Cada ejecución crea una incidencia de prueba en Kubero.
 
 Resultado del 30-11-2026, 02:34 UTC: 15 OK, 4 DIFERENCIA y 2 NO EXISTE.
 
-- Las diferencias son de formato y la app ya las maneja (tabla anterior).
 - Las rutas que no existen son `GET /notificaciones` y
   `GET /activos/{id}/historial-fallas`. Quedó acordado con TI2 que no se
   implementan.
 - El paso "Técnico marca Resuelta" responde 409. Es correcto: el script es
   anterior a los 8 estados y salta de Asignada a Resuelta.
+
+La verificación del flujo completo es la del teléfono (sección siguiente).
 
 Incidencias de prueba creadas por el script:
 `fd56d50f-39be-4b01-a5f6-60fd9d2eab85`, `635de585-ea2f-4361-aeec-ceed1e698681`,
@@ -142,5 +143,6 @@ Cuando TI2 avise que están corregidos, hay que repetir esas dos pruebas.
 |---|---|
 | Bloquear el reporte de un equipo dado de baja (caso QR-05 de la guía de TI2) | `features/qr/scanController.js` |
 | Quitar el panel "Asignar" en Pendiente de revisión (viene del modelo de 4 estados) | `features/incident/AccionesTicket.js` |
-| Mostrar el nombre del técnico asignado en vez del UUID | `screens/incident/IncidentTrackingScreen.js` |
-| Las 3 pruebas de `avisosTi2.test.js` fallan: el mock de AsyncStorage no trae `.default` | `services/__tests__/avisosTi2.test.js` |
+| Incluir Clasificada en la lista para asignar del supervisor en modo TI2 (viene del modelo de 4 estados) | `screens/incident/SupervisionScreen.js` |
+| Después de cambiar el estado, "Técnico asignado" muestra el UUID: la respuesta de `PATCH .../estado` no trae `nombre_tecnico` (el `GET` del detalle sí) y reemplaza completa a la incidencia abierta | `state/ticketsReducer.js` |
+| Las 3 pruebas de `avisosTi2.test.js` fallan: el mock de AsyncStorage no trae `.default` | `services/avisosTi2.js` |
