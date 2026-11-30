@@ -3,6 +3,7 @@ import { Button, StyleSheet, Text, TextInput, View } from 'react-native';
 import TechnicianSelector from '../../components/TechnicianSelector';
 import { useAuth } from '../../context/AuthContext';
 import { useIncident } from '../../context/IncidentContext';
+import { usaTi2 } from '../../api/config';
 import { normalizarRol } from '../../navigation/permissions';
 import {
   accionesDisponibles,
@@ -26,6 +27,7 @@ export default function AccionesTicket({ ticket }) {
   } = useIncident();
   const estado = ticket.estado?.id_estado;
   const rol = normalizarRol(user?.rol?.nombre_rol ?? user?.rol)?.toUpperCase();
+  const asignacionTi2 = usaTi2('incidencias') && rol === 'SUPERVISOR' && estado === 1;
   const [comentario, setComentario] = useState('');
   const [idTecnico, seleccionar] = useState(null);
   const [intento, reintentar] = useState(0);
@@ -34,6 +36,7 @@ export default function AccionesTicket({ ticket }) {
   const clave = `${estado}|${rol}|${intento}`;
   const [consulta, setConsulta] = useState(null);
   useEffect(() => {
+    if (asignacionTi2) return;
     let activo = true;
     listarTransiciones(estado)
       .then((lista) => {
@@ -41,21 +44,24 @@ export default function AccionesTicket({ ticket }) {
           setConsulta({ clave, opciones: accionesDisponibles(lista, estado, rol), fallo: false });
         }
       })
-      .catch(() => {
-        if (activo) setConsulta({ clave, opciones: [], fallo: true });
+      .catch((error) => {
+        const fallo = error.status === 404
+          ? 'La API respondió 404 al consultar las transiciones del ticket.'
+          : error.mensaje || 'No se pudieron cargar las acciones del ticket.';
+        if (activo) setConsulta({ clave, opciones: [], fallo });
       });
     return () => {
       activo = false;
     };
-  }, [clave, estado, rol]);
+  }, [clave, estado, rol, asignacionTi2]);
   const vigente = consulta?.clave === clave ? consulta : null;
   const opciones = vigente?.opciones ?? [];
-  const fallo = Boolean(vigente?.fallo);
+  const fallo = vigente?.fallo;
   const cargando = !vigente;
   const destinos = opciones
     .filter((t) => t.id_estado_origen === estado)
     .map((t) => t.id_estado_destino);
-  const asignable = destinos.includes(ESTADOS.ASIGNADA);
+  const asignable = asignacionTi2 || destinos.includes(ESTADOS.ASIGNADA);
   useEffect(() => {
     if (asignable) loadTechnicians();
   }, [asignable, loadTechnicians]);
@@ -72,7 +78,10 @@ export default function AccionesTicket({ ticket }) {
   return (
     <View style={styles.acciones}>
       {fallo && (
-        <Button title="Reintentar carga de acciones" onPress={() => reintentar((n) => n + 1)} />
+        <>
+          <Text accessibilityRole="alert">{fallo}</Text>
+          <Button title="Reintentar carga de acciones" onPress={() => reintentar((n) => n + 1)} />
+        </>
       )}
       {asignable && (
         <>
@@ -125,6 +134,7 @@ export default function AccionesTicket({ ticket }) {
           No hay acciones disponibles para tu rol en este estado.
         </Text>
       )}
+      {errorTecnicos && asignable && <Text accessibilityRole="alert">{errorTecnicos.mensaje}</Text>}
       {errorAccion && (
         <>
           <Text accessibilityRole="alert">{errorAccion.mensaje}</Text>

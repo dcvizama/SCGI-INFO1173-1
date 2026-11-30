@@ -21,8 +21,8 @@ const PANTALLAS = {
 };
 
 // Se asigna un arreglo por defecto a "tabs" para evitar el error undefined.map
-export default function AppTabs({ tabs = Object.keys(PANTALLAS) }) {
-  useTicketNotifications(tabs.includes('Bandeja'));
+export default function AppTabs({ tabs = Object.keys(PANTALLAS), rol }) {
+  useTicketNotifications(tabs.includes('Bandeja'), rol);
   const { noLeidas } = useNotifications();
   return (
     <Tab.Navigator

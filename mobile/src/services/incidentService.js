@@ -1,5 +1,5 @@
 import { ApiError, get, patch, post } from '../api/client';
-import { extraerLista } from '../api/listas';
+import { usaTi2 } from '../api/config';
 import { MAX_FOTOS, subirImagen } from './cloudinaryService';
 
 // Servicio de incidencias. Usa las rutas del contrato OpenAPI v1.3.0.
@@ -169,14 +169,28 @@ export async function listarIncidencias(filtros = {}) {
 }
 
 // GET /usuarios?rol=TECNICO. Opciones del selector de técnico al asignar (RF5).
-// TI2 la pagina (15 por defecto): se piden 50, su máximo. El mock ignora
-// el límite. El selector siempre recibe un arreglo.
+// El mock responde un arreglo. TI2 pagina la lista ({ datos, totalPages }, 15 por
+// defecto y 50 como máximo): se piden 50 por página, se recorren todas y se
+// descartan los técnicos inactivos. El selector siempre recibe un arreglo.
 export const LIMITE_TECNICOS = 50;
 
 export async function listarTecnicos() {
-  const respuesta = await get('/usuarios', { params: { rol: 'TECNICO', limit: LIMITE_TECNICOS } });
+  const params = { rol: 'TECNICO', limit: LIMITE_TECNICOS };
+  let respuesta = await get('/usuarios', { params });
+  if (Array.isArray(respuesta)) return respuesta;
 
-  return extraerLista(respuesta);
+  const tecnicos = [];
+  for (let pagina = 1; ; pagina += 1) {
+    if (!Array.isArray(respuesta?.datos)) {
+      throw errorDeDatos('Formato inesperado del directorio de técnicos.');
+    }
+    tecnicos.push(...respuesta.datos.filter((tecnico) => tecnico.estado !== 'inactivo'));
+
+    const totalPaginas = respuesta.totalPages ?? respuesta.totalPaginas ?? 1;
+    if (pagina >= totalPaginas) return tecnicos;
+
+    respuesta = await get('/usuarios', { params: { ...params, page: pagina + 1 } });
+  }
 }
 
 // PATCH /incidencias/{id_incidencia}/clasificacion (RF5). El supervisor fija la
@@ -209,7 +223,8 @@ export async function asignarIncidencia(idIncidencia, idTecnico) {
   if (!idIncidencia) throw errorDeDatos('Falta la incidencia a asignar.');
   if (!idTecnico) throw errorDeDatos('Elige el técnico responsable.');
 
-  const orden = await post('/ordenes-trabajo', {
+  const ruta = usaTi2('incidencias') ? '/ordenes-trabajo/asignar' : '/ordenes-trabajo';
+  const orden = await post(ruta, {
     id_incidencia: idIncidencia,
     id_tecnico: idTecnico,
   });
@@ -254,9 +269,26 @@ export async function listarHistorialIncidencia(idIncidencia) {
 
 // GET /estados-incidencia/transiciones (RF6). Sin argumento trae la matriz completa.
 export async function listarTransiciones(idEstadoOrigen) {
-  return get('/estados-incidencia/transiciones', {
-    params: { id_estado_origen: idEstadoOrigen },
-  });
+  const ruta = '/estados-incidencia/transiciones';
+  try {
+    return await get(ruta, { params: { id_estado_origen: idEstadoOrigen } });
+  } catch (error) {
+    if (error.status !== 404 || idEstadoOrigen == null) throw error;
+    // El contrato también permite consultar la matriz completa sin filtro.
+    if (typeof __DEV__ !== 'undefined' && __DEV__) {
+      console.log(
+        `[Seguimiento] HTTP 404 con id_estado_origen=${idEstadoOrigen}. Consultando la matriz sin filtro.`
+      );
+    }
+    const matriz = await get(ruta);
+    if (!Array.isArray(matriz)) {
+      throw new ApiError({
+        tipo: 'datos',
+        mensaje: 'La API no devolvió una lista de transiciones.',
+      });
+    }
+    return matriz.filter((fila) => fila.id_estado_origen === idEstadoOrigen);
+  }
 }
 
 // Transiciones que un rol puede hacer desde el estado actual. Función pura:
@@ -265,4 +297,4 @@ export function accionesDisponibles(transiciones, idEstadoActual, nombreRol) {
   return (transiciones ?? []).filter(
     (t) => t.id_estado_origen === idEstadoActual && t.roles_permitidos.includes(nombreRol)
   );
-}
+} 

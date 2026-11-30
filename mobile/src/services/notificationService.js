@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import { usaTi2 } from '../api/config';
 import { ApiError, del, get, patch, post } from '../api/client';
 import { API_NOTIFICACIONES_DISPONIBLES } from '../api/config';
 
@@ -43,9 +44,15 @@ export async function listarNotificaciones(filtros = {}) {
 
   const { leida, limite } = filtros;
 
-  const lista = await get('/notificaciones', { params: { leida, limite } });
-
-  return Array.isArray(lista) ? lista : [];
+  try {
+    const lista = await get('/notificaciones', { params: { leida, limite } });
+    return Array.isArray(lista) ? lista : [];
+  } catch (error) {
+    if (error.status === 404 && usaTi2('notificaciones')) {
+      throw new ApiError({ status: 404, tipo: 'http', mensaje: 'TI2 no tiene disponible la bandeja de notificaciones. Consulta la asignación en el detalle del ticket.' });
+    }
+    throw error;
+  }
 }
 
 // Cantidad de no leídas de una lista ya cargada (distintivo del ícono).

@@ -487,6 +487,19 @@ describe('listarHistorialIncidencia (RF6)', () => {
 });
 
 describe('transiciones del ciclo de vida (RF6)', () => {
+  it('ante un 404 filtrado consulta la matriz real y conserva solo el estado solicitado', async () => {
+    get.mockRejectedValueOnce(errorHttp(404)).mockResolvedValueOnce(transicionesEstado);
+    const lista = await listarTransiciones(ESTADOS.RESUELTA);
+    expect(get).toHaveBeenLastCalledWith('/estados-incidencia/transiciones');
+    expect(lista).toEqual(transicionesEstado.filter(t => t.id_estado_origen === ESTADOS.RESUELTA));
+  });
+
+  it('propaga el 404 si tampoco existe la matriz sin filtro', async () => {
+    get.mockRejectedValueOnce(errorHttp(404)).mockRejectedValueOnce(errorHttp(404));
+    await expect(listarTransiciones(ESTADOS.RESUELTA)).rejects.toMatchObject({ status: 404 });
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
   it('listarTransiciones hace GET con el estado de origen', async () => {
     get.mockResolvedValueOnce(transicionesEstado);
 

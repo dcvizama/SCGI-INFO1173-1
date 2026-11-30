@@ -36,10 +36,14 @@ export default function PrivateRoutes() {
   // alimenta la pestaña Notificaciones y su distintivo de no leídas (RF8).
   return (
     <IncidentProvider>
-      <NotificationProvider>
+      <NotificationProvider
+        key={user?.id_usuario ?? user?.id ?? user?.correo}
+        rol={rol}
+        user={user}
+      >
         <Stack.Navigator>
           <Stack.Screen name={RUTAS.TABS} options={{ headerShown: false }}>
-            {() => <AppTabs tabs={tabs} />}
+            {() => <AppTabs rol={rol} tabs={tabs} />}
           </Stack.Screen>
           {puedeReportarIncidencia(rol) && (
             <Stack.Screen

@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { useIncident } from '../../context/IncidentContext';
 import { useAbrirSeguimiento } from '../../navigation/useAbrirSeguimiento';
+import { usaTi2 } from '../../api/config';
 import { ESTADOS } from '../../services/incidentService';
 
 export default function SupervisionScreen() {
@@ -20,7 +21,7 @@ export default function SupervisionScreen() {
   const nombre = [user?.nombre, user?.apellido].filter(Boolean).join(' ');
   const iniciales = [user?.nombre?.[0], user?.apellido?.[0]].filter(Boolean).join('');
   const pendientes = tickets.filter((t) => t.estado?.id_estado === ESTADOS.PENDIENTE_REVISION);
-  const asignables = tickets.filter((t) =>
+  const asignables = usaTi2('incidencias') ? pendientes : tickets.filter((t) =>
     [ESTADOS.PENDIENTE_REVISION, ESTADOS.CLASIFICADA].includes(t.estado?.id_estado)
   );
   const revisar = tickets.filter((t) => t.estado?.id_estado === ESTADOS.RESUELTA);

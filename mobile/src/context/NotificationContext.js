@@ -1,3 +1,6 @@
+import { usaTi2 } from '../api/config';
+import { listarAvisosTi2, marcarAvisoTi2 } from '../services/avisosTi2';
+import { registrarEvento } from '../features/notifications/registroNotificaciones';
 import { createContext, useCallback, useContext, useMemo, useReducer, useRef } from 'react';
 import {
   ACCIONES_NOTIFICACIONES,
@@ -29,37 +32,55 @@ function aError(error, mensajeGenerico) {
   };
 }
 
-export function NotificationProvider({ children }) {
+export function NotificationProvider({ children, rol, user }) {
   const [estado, dispatch] = useReducer(notificationsReducer, estadoInicialNotificaciones);
 
   // Numera las peticiones: solo se aplica la respuesta de la última.
+  const bandejaTi2 = usaTi2('notificaciones') && ['Supervisor', 'Tecnico'].includes(rol);
+  const usuario = user?.id_usuario ?? user?.id ?? user?.sub ?? user?.correo;
+  const permisos = user?.permissions ?? user?.permisos;
+  const puedeListarOrdenes = !permisos?.length || permisos.includes('ordenes:asignar');
   const solicitudRef = useRef(0);
   // Filtros de la última carga, para recargar sin repetirlos.
   const filtrosRef = useRef({});
 
   // Carga las notificaciones del usuario. filtros: { leida, limite }.
   // Devuelve la lista, o null si falló (el motivo queda en errorNotificaciones).
-  const loadNotifications = useCallback(async (filtros = {}) => {
-    solicitudRef.current += 1;
-    const solicitud = solicitudRef.current;
-    filtrosRef.current = filtros;
+  const loadNotifications = useCallback(
+    async (filtros = {}) => {
+      solicitudRef.current += 1;
+      const solicitud = solicitudRef.current;
+      filtrosRef.current = filtros;
+      registrarEvento(
+        rol,
+        `Consulta #${solicitud}: ${bandejaTi2 ? 'cargando avisos de TI2' : 'GET /notificaciones'}`
+      );
 
-    dispatch({ type: ACCIONES_NOTIFICACIONES.CARGANDO, filtros, solicitud });
+      dispatch({ type: ACCIONES_NOTIFICACIONES.CARGANDO, filtros, solicitud });
 
-    try {
-      const notificaciones = await listarNotificaciones(filtros);
+      try {
+        const notificaciones = bandejaTi2
+          ? await listarAvisosTi2({ usuario, rol, puedeListarOrdenes }, filtros)
+          : await listarNotificaciones(filtros);
 
-      dispatch({ type: ACCIONES_NOTIFICACIONES.CARGADAS, notificaciones, solicitud });
-      return notificaciones;
-    } catch (error) {
-      dispatch({
-        type: ACCIONES_NOTIFICACIONES.FALLIDAS,
-        error: aError(error, 'No pudimos cargar las notificaciones. Intenta de nuevo.'),
-        solicitud,
-      });
-      return null;
-    }
-  }, []);
+        dispatch({ type: ACCIONES_NOTIFICACIONES.CARGADAS, notificaciones, solicitud });
+        registrarEvento(
+          rol,
+          `Consulta #${solicitud}: ${notificaciones.length} avisos, ${contarNoLeidas(notificaciones)} sin leer`
+        );
+        return notificaciones;
+      } catch (error) {
+        registrarEvento(rol, `Consulta #${solicitud}: fallo al cargar la lista`, error);
+        dispatch({
+          type: ACCIONES_NOTIFICACIONES.FALLIDAS,
+          error: aError(error, 'No pudimos cargar las notificaciones. Intenta de nuevo.'),
+          solicitud,
+        });
+        return null;
+      }
+    },
+    [rol, usuario, bandejaTi2, puedeListarOrdenes]
+  );
 
   const refreshNotifications = useCallback(
     () => loadNotifications(filtrosRef.current),
@@ -68,25 +89,34 @@ export function NotificationProvider({ children }) {
 
   // Marca una notificación como leída. Se ve leída al tiro; si la API falla,
   // vuelve a quedar sin leer. Devuelve la notificación actualizada o null.
-  const markAsRead = useCallback(async (idNotificacion) => {
-    if (!idNotificacion) return null;
+  const markAsRead = useCallback(
+    async (idNotificacion) => {
+      if (!idNotificacion) return null;
 
-    dispatch({ type: ACCIONES_NOTIFICACIONES.MARCANDO_LEIDA, idNotificacion });
+      const aviso = estado.notificaciones.find((n) => n.id_notificacion === idNotificacion);
+      if (bandejaTi2 && !aviso) return null;
+      dispatch({ type: ACCIONES_NOTIFICACIONES.MARCANDO_LEIDA, idNotificacion });
 
-    try {
-      const notificacion = await marcarNotificacionLeida(idNotificacion);
+      try {
+        const notificacion = bandejaTi2
+          ? await marcarAvisoTi2(usuario, aviso)
+          : await marcarNotificacionLeida(idNotificacion);
 
-      dispatch({ type: ACCIONES_NOTIFICACIONES.MARCADA_LEIDA, notificacion });
-      return notificacion;
-    } catch (error) {
-      dispatch({
-        type: ACCIONES_NOTIFICACIONES.MARCAR_LEIDA_FALLIDA,
-        idNotificacion,
-        error: aError(error, 'No pudimos marcar la notificación como leída.'),
-      });
-      return null;
-    }
-  }, []);
+        dispatch({ type: ACCIONES_NOTIFICACIONES.MARCADA_LEIDA, notificacion });
+        registrarEvento(rol, 'Aviso marcado como leído');
+        return notificacion;
+      } catch (error) {
+        registrarEvento(rol, 'Fallo al marcar como leído', error);
+        dispatch({
+          type: ACCIONES_NOTIFICACIONES.MARCAR_LEIDA_FALLIDA,
+          idNotificacion,
+          error: aError(error, 'No pudimos marcar la notificación como leída.'),
+        });
+        return null;
+      }
+    },
+    [rol, usuario, bandejaTi2, estado.notificaciones]
+  );
 
   // Para el listener de expo-notifications: recibe la push (o la respuesta al
   // pulsarla), y si es del SCGI y todavía no está en la lista, la recarga.

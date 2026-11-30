@@ -77,6 +77,8 @@ it('al tocar una incidencia abre su seguimiento con el historial', async () => {
 
   await fireEvent.press(await screen.findByText(ticketPendiente.titulo));
 
+  expect(obtenerIncidencia).toHaveBeenCalledTimes(1);
+  expect(listarHistorialIncidencia).toHaveBeenCalledTimes(1);
   expect(obtenerIncidencia).toHaveBeenCalledWith(ticketPendiente.id_incidencia);
   expect(listarHistorialIncidencia).toHaveBeenCalledWith(ticketPendiente.id_incidencia);
   expect(await screen.findByText('TRAZABILIDAD DE ESTADOS')).toBeTruthy();
