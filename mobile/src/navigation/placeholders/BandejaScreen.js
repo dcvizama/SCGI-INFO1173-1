@@ -1,3 +1,4 @@
+import { usaTi2 } from '../../api/config';
 import { Ionicons } from '@expo/vector-icons';
 import StatusBadge from '../../components/StatusBadge';
 import { colors } from '../../theme/colors';
@@ -59,7 +60,9 @@ export default function BandejaScreen() {
             <View style={styles.info}>
               <StatusBadge
                 status={
-                  estados[item.estado?.id_estado] ?? item.estado?.nombre_estado ?? 'Sin estado'
+                  usaTi2('incidencias')
+                    ? item.estado?.nombre_estado?.toLowerCase() ?? 'Sin estado'
+                    : estados[item.estado?.id_estado] ?? item.estado?.nombre_estado ?? 'Sin estado'
                 }
               />
               <Text style={styles.titulo}>{item.titulo}</Text>

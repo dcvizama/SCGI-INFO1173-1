@@ -1,3 +1,4 @@
+import { usaTi2 } from '../api/config';
 import { ApiError, get, patch, post } from '../api/client';
 import { MAX_FOTOS, subirImagen } from './cloudinaryService';
 
@@ -169,7 +170,17 @@ export async function listarIncidencias(filtros = {}) {
 
 // GET /usuarios?rol=TECNICO. Opciones del selector de técnico al asignar (RF5).
 export async function listarTecnicos() {
-  return get('/usuarios', { params: { rol: 'TECNICO' } });
+  const params = { rol: 'TECNICO' };
+  let respuesta = await get('/usuarios', { params });
+  if (Array.isArray(respuesta)) return respuesta;
+
+  const tecnicos = [];
+  for (let pagina = 1; ; pagina += 1) {
+    if (!Array.isArray(respuesta?.datos)) throw errorDeDatos('Formato inesperado del directorio de técnicos.');
+    tecnicos.push(...respuesta.datos.filter(t => t.estado !== 'inactivo'));
+    if (pagina >= (respuesta.totalPaginas ?? 1)) return tecnicos;
+    respuesta = await get('/usuarios', { params: { ...params, page: pagina + 1 } });
+  }
 }
 
 // PATCH /incidencias/{id_incidencia}/clasificacion (RF5). El supervisor fija la
@@ -202,7 +213,8 @@ export async function asignarIncidencia(idIncidencia, idTecnico) {
   if (!idIncidencia) throw errorDeDatos('Falta la incidencia a asignar.');
   if (!idTecnico) throw errorDeDatos('Elige el técnico responsable.');
 
-  const orden = await post('/ordenes-trabajo', {
+  const ruta = usaTi2('incidencias') ? '/ordenes-trabajo/asignar' : '/ordenes-trabajo';
+  const orden = await post(ruta, {
     id_incidencia: idIncidencia,
     id_tecnico: idTecnico,
   });
@@ -247,9 +259,21 @@ export async function listarHistorialIncidencia(idIncidencia) {
 
 // GET /estados-incidencia/transiciones (RF6). Sin argumento trae la matriz completa.
 export async function listarTransiciones(idEstadoOrigen) {
-  return get('/estados-incidencia/transiciones', {
-    params: { id_estado_origen: idEstadoOrigen },
-  });
+  const ruta = '/estados-incidencia/transiciones';
+  try {
+    return await get(ruta, { params: { id_estado_origen: idEstadoOrigen } });
+  } catch (error) {
+    if (error.status !== 404 || idEstadoOrigen == null) throw error;
+    // El contrato también permite consultar la matriz completa sin filtro.
+    if (typeof __DEV__ !== 'undefined' && __DEV__) {
+      console.log(`[Seguimiento] HTTP 404 con id_estado_origen=${idEstadoOrigen}. Consultando la matriz sin filtro.`);
+    }
+    const matriz = await get(ruta);
+    if (!Array.isArray(matriz)) {
+      throw new ApiError({ tipo: 'datos', mensaje: 'La API no devolvió una lista de transiciones.' });
+    }
+    return matriz.filter((fila) => fila.id_estado_origen === idEstadoOrigen);
+  }
 }
 
 // Transiciones que un rol puede hacer desde el estado actual. Función pura:

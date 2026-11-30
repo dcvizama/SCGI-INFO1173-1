@@ -103,3 +103,26 @@ describe('las rutas nuevas siguen a la conmutación de baseURL', () => {
     expect(urls[4]).toBe(`${TI2_NOTIFICACIONES}/v1/notificaciones`);
   });
 });
+
+
+it('carga el directorio paginado de TI2, asigna y relee la incidencia', async () => {
+  const app = cargarApp({ EXPO_PUBLIC_API_DESTINO: 'ti2', EXPO_PUBLIC_API_URL_TI2: TI2 });
+  const tecnico = { id_usuario: 'usuario-2', estado: 'activo' };
+  const ticket = { id_incidencia: ID_INCIDENCIA, id_tecnico_asignado: tecnico.id_usuario };
+  const cuerpos = [
+    { datos: [{ estado: 'inactivo' }], totalPaginas: 2 },
+    { datos: [tecnico], totalPaginas: 2 },
+    { id_orden: 'orden-1' },
+    ticket,
+  ];
+  global.fetch = jest.fn(async () => ({ ok: true, status: 200, text: async () => JSON.stringify(cuerpos.shift()) }));
+  expect(await app.incidencias.listarTecnicos()).toEqual([tecnico]);
+  const res = await app.incidencias.asignarIncidencia(ID_INCIDENCIA, tecnico.id_usuario);
+  expect(res.incidencia).toEqual(ticket);
+  const llamadas = global.fetch.mock.calls;
+  expect(llamadas[1][0]).toContain('page=2');
+  expect(llamadas[2][0]).toBe(TI2 + '/v1/ordenes-trabajo/asignar');
+  expect(llamadas[2][1].method).toBe('POST');
+  expect(JSON.parse(llamadas[2][1].body)).toEqual({id_incidencia: ID_INCIDENCIA, id_tecnico: tecnico.id_usuario});
+  expect(llamadas[3][0]).toBe(TI2 + '/v1/incidencias/' + ID_INCIDENCIA);
+});

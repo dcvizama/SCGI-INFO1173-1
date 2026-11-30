@@ -17,7 +17,7 @@ const MAPA_ESTADO_BADGE = {
 
 function resolverClaveEstado(estado) {
   if (!estado) return 'pendiente';
-  if (estado.id_estado && MAPA_ESTADO_BADGE[estado.id_estado]) {
+  if (!estado.nombre_estado && estado.id_estado && MAPA_ESTADO_BADGE[estado.id_estado]) {
     return MAPA_ESTADO_BADGE[estado.id_estado];
   }
   const nombre = (estado.nombre_estado ?? String(estado)).toLowerCase();

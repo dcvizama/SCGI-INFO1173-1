@@ -1,3 +1,4 @@
+import { usaTi2 } from '../../api/config';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
 import Card from '../../components/Card';
@@ -119,7 +120,9 @@ export default function IncidentTrackingScreen({ route }) {
   }
 
   const claveEstado = resolverClaveEstado(ticket?.estado);
-  const esFinal = Boolean(ticket?.estado?.es_final);
+  // TI2 omite es_final en el detalle: 3 es Resuelta y 5 es Rechazada.
+  const esFinal = Boolean(ticket?.estado?.es_final) ||
+    (usaTi2('incidencias') && [3, 5].includes(idEstadoActual));
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -133,6 +136,9 @@ export default function IncidentTrackingScreen({ route }) {
 
             <Text style={styles.titulo}>{ticket.titulo}</Text>
             <Text style={styles.descripcion}>{ticket.descripcion}</Text>
+            {ticket.id_tecnico_asignado && (
+              <Text>Técnico asignado: {ticket.nombre_tecnico || ticket.id_tecnico_asignado}</Text>
+            )}
 
             <View style={styles.metaRow}>
               <Text style={styles.metaLabel}>Prioridad:</Text>

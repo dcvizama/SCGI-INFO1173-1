@@ -125,6 +125,10 @@ export function raizDeRuta(ruta, api = API) {
 }
 
 export const API_DESTINO = API.destino;
+export function usaTi2(servicio) {
+  return API.destino === DESTINOS.TI2 && !API.serviciosEnRespaldo.includes(servicio);
+}
+
 export const API_ROOT = API.raiz;
 export const API_RAICES = API.raices;
 export const API_ES_RESPALDO = API.respaldo;

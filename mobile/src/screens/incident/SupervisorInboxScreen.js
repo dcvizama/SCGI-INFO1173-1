@@ -68,7 +68,7 @@ export default function SupervisorInboxScreen() {
     return lista.filter((ticket) => {
       const clave = resolverClaveEstado(ticket.estado);
       if (filtroActivo === 'pendientes') {
-        return clave === 'pendiente' || clave === 'clasificada';
+        return clave === 'reportada' || clave === 'pendiente' || clave === 'clasificada';
       }
       if (filtroActivo === 'proceso') {
         return clave === 'asignada' || clave === 'diagnostico' || clave === 'reparacion';

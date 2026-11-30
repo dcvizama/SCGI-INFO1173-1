@@ -105,9 +105,20 @@ export async function fetchSeguro(url, init = {}, timeout = TIMEOUT_MS) {
   const controlador = new AbortController();
   const temporizador = setTimeout(() => controlador.abort(), timeout);
 
+  const registrar = typeof __DEV__ !== 'undefined' && __DEV__;
+  const inicio = Date.now();
+  const etiqueta = registrar ? `[HTTP] ${init.method ?? 'GET'} ${url.split(/[?#]/)[0]}` : '';
+  if (registrar) console.log(`${etiqueta} | enviando`);
+
   try {
-    return await fetch(url, { ...init, signal: controlador.signal });
+    const respuesta = await fetch(url, { ...init, signal: controlador.signal });
+    if (registrar) console.log(`${etiqueta} | HTTP ${respuesta.status} | ${Date.now() - inicio} ms`);
+    return respuesta;
   } catch (error) {
+    if (registrar) {
+      const motivo = error.name === 'AbortError' ? 'tiempo agotado' : 'fallo de red';
+      console.log(`${etiqueta} | ${motivo} | ${Date.now() - inicio} ms`);
+    }
     if (error.name === 'AbortError') {
       throw new ApiError({
         mensaje: 'El servidor tardó demasiado en responder.',
