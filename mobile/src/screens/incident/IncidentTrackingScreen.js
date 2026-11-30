@@ -1,4 +1,3 @@
-import { usaTi2 } from '../../api/config';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
 import Card from '../../components/Card';
@@ -11,6 +10,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useIncident } from '../../context/IncidentContext';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+
+// Id de Cerrada en ESTADOS_INCIDENCIA (contrato v1.3.0, igual en TI2 y en el mock).
+const ESTADO_CERRADA = 8;
 
 const PRIORIDADES = [
   { id: 'baja', label: 'Baja' },
@@ -120,9 +122,9 @@ export default function IncidentTrackingScreen({ route }) {
   }
 
   const claveEstado = resolverClaveEstado(ticket?.estado);
-  // TI2 omite es_final en el detalle: 3 es Resuelta y 5 es Rechazada.
-  const esFinal = Boolean(ticket?.estado?.es_final) ||
-    (usaTi2('incidencias') && [3, 5].includes(idEstadoActual));
+  // TI2 omite es_final en el detalle del ticket. Con los 8 estados, el único
+  // estado final es Cerrada (8): en los demás se muestra la gestión del ticket.
+  const esFinal = Boolean(ticket?.estado?.es_final) || idEstadoActual === ESTADO_CERRADA;
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
