@@ -126,23 +126,14 @@ Incidencias usadas:
 
 El historial muestra quién hizo cada cambio y su comentario.
 
-## Pendiente en TI2
+## Correcciones de TI2
 
-Informado el 30-11-2026:
+Informadas a TI2 y verificadas desde la app el 30-11-2026:
 
-1. `GET /usuarios?rol=TECNICO` no filtra por rol: devuelve también al
-   reportante, y el supervisor puede asignarle un ticket.
-2. `POST /ordenes-trabajo/asignar` acepta una incidencia en Pendiente de
-   revisión (1) y la deja en Asignada (3) sin pasar por Clasificada (2).
-
-Cuando TI2 avise que están corregidos, hay que repetir esas dos pruebas.
-
-## Pendiente en la app
-
-| Pendiente | Archivo |
+| Problema | Corrección verificada |
 |---|---|
-| Bloquear el reporte de un equipo dado de baja (caso QR-05 de la guía de TI2) | `features/qr/scanController.js` |
-| Quitar el panel "Asignar" en Pendiente de revisión (viene del modelo de 4 estados) | `features/incident/AccionesTicket.js` |
-| Incluir Clasificada en la lista para asignar del supervisor en modo TI2 (viene del modelo de 4 estados) | `screens/incident/SupervisionScreen.js` |
-| Después de cambiar el estado, "Técnico asignado" muestra el UUID: la respuesta de `PATCH .../estado` no trae `nombre_tecnico` (el `GET` del detalle sí) y reemplaza completa a la incidencia abierta | `state/ticketsReducer.js` |
-| Las 3 pruebas de `avisosTi2.test.js` fallan: el mock de AsyncStorage no trae `.default` | `services/avisosTi2.js` |
+| `GET /usuarios?rol=TECNICO` devolvía también al reportante, y el supervisor podía asignarle un ticket | Devuelve solo usuarios con rol `TECNICO` |
+| `POST /ordenes-trabajo/asignar` aceptaba una incidencia en Pendiente de revisión (1) y la dejaba en Asignada (3) sin pasar por Clasificada (2) | Responde 409: "Solo se puede asignar una orden de trabajo a una incidencia en estado 'Clasificada'" |
+
+El camino normal sigue funcionando: clasificar (1 a 2) y después asignar (2 a 3).
+Con esto se confirmó a TI2 que, por parte de la app, la API puede quedar cerrada.
