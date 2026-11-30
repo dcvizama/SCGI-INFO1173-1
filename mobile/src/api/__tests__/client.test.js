@@ -26,6 +26,15 @@ describe('client', () => {
     expect(opciones.headers.Authorization).toBe('Bearer token-de-prueba');
   });
 
+  it('identifica a la app con la cabecera X-Client-Type: mobile', async () => {
+    global.fetch.mockResolvedValue(respuesta({ cuerpo: '[]' }));
+
+    await get('/activos');
+
+    const [, opciones] = global.fetch.mock.calls[0];
+    expect(opciones.headers['X-Client-Type']).toBe('mobile');
+  });
+
   it('arma la query y omite los valores vacios', async () => {
     global.fetch.mockResolvedValue(respuesta({ cuerpo: '[]' }));
 
@@ -56,6 +65,7 @@ describe('client', () => {
 
     const [, opciones] = global.fetch.mock.calls[0];
     expect(opciones.headers.Authorization).toBeUndefined();
+    expect(opciones.headers['X-Client-Type']).toBe('mobile');
     expect(cerrarSesion).not.toHaveBeenCalled();
   });
 
@@ -121,6 +131,32 @@ describe('client', () => {
     await expect(patch('/incidencias/i-1/estado', { id_estado: 8 })).rejects.toMatchObject({
       mensaje: 'La acción no es válida para el estado actual.',
       status: 409,
+    });
+  });
+
+  it('da un mensaje propio al 429 cuando se superan los intentos de inicio de sesion', async () => {
+    global.fetch.mockResolvedValue(
+      respuesta({ ok: false, status: 429, cuerpo: '{"message":"Rate limit exceeded"}' })
+    );
+
+    await expect(
+      post(
+        '/autenticacion/inicio-sesion',
+        { correo: 'a@uct.cl', contrasena: '12345678' },
+        { sinSesion: true }
+      )
+    ).rejects.toMatchObject({
+      mensaje: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.',
+      status: 429,
+    });
+  });
+
+  it('da un mensaje propio al 503 cuando el servicio no está disponible', async () => {
+    global.fetch.mockResolvedValue(respuesta({ ok: false, status: 503 }));
+
+    await expect(patch('/incidencias/i-1/estado', { id_estado: 4 })).rejects.toMatchObject({
+      mensaje: 'El servicio no está disponible por el momento. Intenta más tarde.',
+      status: 503,
     });
   });
 

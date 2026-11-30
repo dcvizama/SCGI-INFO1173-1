@@ -107,6 +107,16 @@ export function resolverApi(entorno = ENTORNO) {
   };
 }
 
+// Las notificaciones (RF8) existen en el mock. Con destino ti2 solo se usan si
+// TI2 publica su propio microservicio de notificaciones: su gateway general no
+// tiene esas rutas (404), y mandarlas al mock con el token de TI2 da 401 y
+// cierra la sesión.
+export function notificacionesDisponibles(entorno = ENTORNO, api = resolverApi(entorno)) {
+  if (api.destino === DESTINOS.MOCK) return true;
+
+  return Boolean(limpiarUrl(entorno.urlsTi2?.notificaciones));
+}
+
 const API = resolverApi();
 
 if (API.respaldo && typeof __DEV__ !== 'undefined' && __DEV__) {
@@ -133,3 +143,4 @@ export const API_ROOT = API.raiz;
 export const API_RAICES = API.raices;
 export const API_ES_RESPALDO = API.respaldo;
 export const API_SERVICIOS_EN_RESPALDO = API.serviciosEnRespaldo;
+export const API_NOTIFICACIONES_DISPONIBLES = notificacionesDisponibles(ENTORNO, API);

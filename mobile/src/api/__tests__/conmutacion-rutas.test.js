@@ -56,7 +56,7 @@ describe('las rutas nuevas siguen a la conmutación de baseURL', () => {
     const urls = await urlsDeLasRutasNuevas(app);
 
     expect(urls).toEqual([
-      `${MOCK}/v1/usuarios?rol=TECNICO`,
+      `${MOCK}/v1/usuarios?rol=TECNICO&limit=50`,
       `${MOCK}/v1/activos/${ID_ACTIVO}/historial-fallas?limite=20`,
       `${MOCK}/v1/incidencias/${ID_INCIDENCIA}/estado`,
       `${MOCK}/v1/estados-incidencia/transiciones`,
@@ -74,6 +74,10 @@ describe('las rutas nuevas siguen a la conmutación de baseURL', () => {
     const urls = await urlsDeLasRutasNuevas(app);
 
     expect(urls.every((url) => url.startsWith(`${TI2}/v1/`))).toBe(true);
+    // TI2 no tiene /historial-fallas: el historial sale de sus incidencias.
+    expect(urls[1]).toBe(`${TI2}/v1/incidencias?id_activo=${ID_ACTIVO}&limite=50`);
+    // Ni notificaciones: sin su microservicio, la app no las pide.
+    expect(urls).toHaveLength(4);
   });
 
   it('con un microservicio de notificaciones propio, solo esas rutas van a él', async () => {
@@ -104,7 +108,6 @@ describe('las rutas nuevas siguen a la conmutación de baseURL', () => {
   });
 });
 
-
 it('carga el directorio paginado de TI2, asigna y relee la incidencia', async () => {
   const app = cargarApp({ EXPO_PUBLIC_API_DESTINO: 'ti2', EXPO_PUBLIC_API_URL_TI2: TI2 });
   const tecnico = { id_usuario: 'usuario-2', estado: 'activo' };
@@ -115,7 +118,11 @@ it('carga el directorio paginado de TI2, asigna y relee la incidencia', async ()
     { id_orden: 'orden-1' },
     ticket,
   ];
-  global.fetch = jest.fn(async () => ({ ok: true, status: 200, text: async () => JSON.stringify(cuerpos.shift()) }));
+  global.fetch = jest.fn(async () => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify(cuerpos.shift()),
+  }));
   expect(await app.incidencias.listarTecnicos()).toEqual([tecnico]);
   const res = await app.incidencias.asignarIncidencia(ID_INCIDENCIA, tecnico.id_usuario);
   expect(res.incidencia).toEqual(ticket);
@@ -123,6 +130,9 @@ it('carga el directorio paginado de TI2, asigna y relee la incidencia', async ()
   expect(llamadas[1][0]).toContain('page=2');
   expect(llamadas[2][0]).toBe(TI2 + '/v1/ordenes-trabajo/asignar');
   expect(llamadas[2][1].method).toBe('POST');
-  expect(JSON.parse(llamadas[2][1].body)).toEqual({id_incidencia: ID_INCIDENCIA, id_tecnico: tecnico.id_usuario});
+  expect(JSON.parse(llamadas[2][1].body)).toEqual({
+    id_incidencia: ID_INCIDENCIA,
+    id_tecnico: tecnico.id_usuario,
+  });
   expect(llamadas[3][0]).toBe(TI2 + '/v1/incidencias/' + ID_INCIDENCIA);
 });

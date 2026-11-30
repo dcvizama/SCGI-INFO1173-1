@@ -3,8 +3,10 @@
 Direccion: https://scgi-info1173-1.onrender.com
 Contrato: OpenAPI v1.3.0 (`docs/api/openapi.yaml`). Codigo: carpeta `mock-server/`.
 
-Es temporal. Cuando TI2 publique el backend real, la app cambia de servidor con
-las variables del `.env` y el codigo no se toca.
+TI2 ya publico su backend en Kubero (https://inframanager-api.inf.uct.cl/api).
+La app cambia de servidor con las variables del `.env` y el codigo no se toca.
+El mock sigue disponible para probar sin depender de TI2. Lo verificado contra
+TI2 esta en `docs/conmutacion-ti2.md`.
 
 ## Configuracion de la app
 
@@ -12,7 +14,10 @@ En `mobile/.env`, con la URL terminada en /api porque client.js agrega el /v1:
 
     EXPO_PUBLIC_API_DESTINO=mock
     EXPO_PUBLIC_API_URL_MOCK=https://scgi-info1173-1.onrender.com/api
-    EXPO_PUBLIC_API_URL_TI2=
+    EXPO_PUBLIC_API_URL_TI2=https://inframanager-api.inf.uct.cl/api
+
+Para usar TI2, `EXPO_PUBLIC_API_DESTINO=ti2`. Despues de cada cambio:
+`npx expo start -c`.
 
 ## Usuarios de prueba
 

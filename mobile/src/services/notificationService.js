@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import { usaTi2 } from '../api/config';
 import { ApiError, del, get, patch, post } from '../api/client';
+import { API_NOTIFICACIONES_DISPONIBLES } from '../api/config';
 
 // Servicio de notificaciones (RF8). Usa las rutas del contrato OpenAPI v1.3.0.
 // Todas las peticiones pasan por client.js, que agrega el token JWT (RNF4),
@@ -10,6 +11,13 @@ import { ApiError, del, get, patch, post } from '../api/client';
 // Las notificaciones las crea el backend ante los eventos del ciclo de vida.
 // La app solo las consulta, las marca como leídas y registra el dispositivo
 // para recibir la push.
+//
+// Acuerdo con TI2: las notificaciones siguen en el mock. Con destino ti2 (sin
+// microservicio propio de notificaciones) este servicio no llama a la API:
+// la lista viene vacía y el registro del dispositivo se omite, para que la app
+// no muestre errores 404. Las pantallas pueden ocultar la sección con
+// NOTIFICACIONES_DISPONIBLES.
+export const NOTIFICACIONES_DISPONIBLES = API_NOTIFICACIONES_DISPONIBLES !== false;
 
 // Valores de TipoNotificacion del contrato.
 export const TIPOS_NOTIFICACION = Object.freeze({
@@ -32,6 +40,8 @@ function errorDeDatos(mensaje) {
 // filtros: { leida, limite }. Con leida: false trae solo las no leídas.
 // Siempre devuelve un arreglo, para que la pantalla muestre el estado vacío.
 export async function listarNotificaciones(filtros = {}) {
+  if (!NOTIFICACIONES_DISPONIBLES) return [];
+
   const { leida, limite } = filtros;
 
   try {
@@ -54,6 +64,7 @@ export function contarNoLeidas(notificaciones) {
 // Devuelve la Notificacion con leida: true y su fecha_lectura.
 export async function marcarNotificacionLeida(idNotificacion) {
   if (!idNotificacion) throw errorDeDatos('Falta la notificación a marcar como leída.');
+  if (!NOTIFICACIONES_DISPONIBLES) return null;
 
   return patch(`/notificaciones/${encodeURIComponent(idNotificacion)}/leida`);
 }
@@ -62,6 +73,7 @@ export async function marcarNotificacionLeida(idNotificacion) {
 // token que entrega expo-notifications (getExpoPushTokenAsync).
 // La API responde 201 si es nuevo y 200 si ya existía: en ambos casos
 // devuelve el Dispositivo, que queda guardado para la baja.
+// Sin notificaciones disponibles no registra nada y devuelve null.
 export async function registrarDispositivo(tokenExpo, plataforma = Platform.OS) {
   if (!FORMATO_TOKEN_EXPO.test(tokenExpo ?? '')) {
     throw errorDeDatos('El token de notificaciones del dispositivo no es válido.');
@@ -69,6 +81,7 @@ export async function registrarDispositivo(tokenExpo, plataforma = Platform.OS) 
   if (!PLATAFORMAS.includes(plataforma)) {
     throw errorDeDatos('Las notificaciones push solo funcionan en Android e iOS.');
   }
+  if (!NOTIFICACIONES_DISPONIBLES) return null;
 
   const dispositivo = await post('/dispositivos', { token_expo: tokenExpo, plataforma });
   dispositivoActual = dispositivo;

@@ -2,7 +2,14 @@
 import fs from 'fs';
 import path from 'path';
 
-import { DESTINOS, SERVICIOS, raizDeRuta, resolverApi, servicioDeRuta } from '../config';
+import {
+  DESTINOS,
+  SERVICIOS,
+  notificacionesDisponibles,
+  raizDeRuta,
+  resolverApi,
+  servicioDeRuta,
+} from '../config';
 
 const MOCK = 'https://scgi-info1173-1.onrender.com/api';
 const TI2 = 'https://backend-ti2.onrender.com/api';
@@ -171,5 +178,30 @@ describe('URL propia por servicio de TI2 (Sprint 3)', () => {
     expect(raizDeRuta('/dispositivos', api)).toBe(TI2_NOTIFICACIONES);
     expect(raizDeRuta('/incidencias/i-1/estado', api)).toBe(TI2);
     expect(raizDeRuta('/otra-ruta', api)).toBe(TI2);
+  });
+});
+
+describe('notificacionesDisponibles (acuerdo con TI2: siguen en el mock)', () => {
+  it('con destino mock están disponibles', () => {
+    expect(notificacionesDisponibles({ destino: 'mock', urlMock: MOCK })).toBe(true);
+  });
+
+  it('con destino ti2 y solo la URL general no están: TI2 no tiene esas rutas', () => {
+    expect(notificacionesDisponibles({ destino: 'ti2', urlMock: MOCK, urlTi2: TI2 })).toBe(false);
+  });
+
+  it('con destino ti2 están si TI2 publica su microservicio de notificaciones', () => {
+    expect(
+      notificacionesDisponibles({
+        destino: 'ti2',
+        urlMock: MOCK,
+        urlTi2: TI2,
+        urlsTi2: { notificaciones: TI2_NOTIFICACIONES },
+      })
+    ).toBe(true);
+  });
+
+  it('si se pide ti2 sin ninguna URL, todo vuelve al mock y están disponibles', () => {
+    expect(notificacionesDisponibles({ destino: 'ti2', urlMock: MOCK })).toBe(true);
   });
 });

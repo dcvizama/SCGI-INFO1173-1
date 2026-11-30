@@ -1,5 +1,5 @@
-import { usaTi2 } from '../api/config';
 import { ApiError, get, patch, post } from '../api/client';
+import { usaTi2 } from '../api/config';
 import { MAX_FOTOS, subirImagen } from './cloudinaryService';
 
 // Servicio de incidencias. Usa las rutas del contrato OpenAPI v1.3.0.
@@ -169,16 +169,26 @@ export async function listarIncidencias(filtros = {}) {
 }
 
 // GET /usuarios?rol=TECNICO. Opciones del selector de técnico al asignar (RF5).
+// El mock responde un arreglo. TI2 pagina la lista ({ datos, totalPages }, 15 por
+// defecto y 50 como máximo): se piden 50 por página, se recorren todas y se
+// descartan los técnicos inactivos. El selector siempre recibe un arreglo.
+export const LIMITE_TECNICOS = 50;
+
 export async function listarTecnicos() {
-  const params = { rol: 'TECNICO' };
+  const params = { rol: 'TECNICO', limit: LIMITE_TECNICOS };
   let respuesta = await get('/usuarios', { params });
   if (Array.isArray(respuesta)) return respuesta;
 
   const tecnicos = [];
   for (let pagina = 1; ; pagina += 1) {
-    if (!Array.isArray(respuesta?.datos)) throw errorDeDatos('Formato inesperado del directorio de técnicos.');
-    tecnicos.push(...respuesta.datos.filter(t => t.estado !== 'inactivo'));
-    if (pagina >= (respuesta.totalPaginas ?? 1)) return tecnicos;
+    if (!Array.isArray(respuesta?.datos)) {
+      throw errorDeDatos('Formato inesperado del directorio de técnicos.');
+    }
+    tecnicos.push(...respuesta.datos.filter((tecnico) => tecnico.estado !== 'inactivo'));
+
+    const totalPaginas = respuesta.totalPages ?? respuesta.totalPaginas ?? 1;
+    if (pagina >= totalPaginas) return tecnicos;
+
     respuesta = await get('/usuarios', { params: { ...params, page: pagina + 1 } });
   }
 }
@@ -266,11 +276,16 @@ export async function listarTransiciones(idEstadoOrigen) {
     if (error.status !== 404 || idEstadoOrigen == null) throw error;
     // El contrato también permite consultar la matriz completa sin filtro.
     if (typeof __DEV__ !== 'undefined' && __DEV__) {
-      console.log(`[Seguimiento] HTTP 404 con id_estado_origen=${idEstadoOrigen}. Consultando la matriz sin filtro.`);
+      console.log(
+        `[Seguimiento] HTTP 404 con id_estado_origen=${idEstadoOrigen}. Consultando la matriz sin filtro.`
+      );
     }
     const matriz = await get(ruta);
     if (!Array.isArray(matriz)) {
-      throw new ApiError({ tipo: 'datos', mensaje: 'La API no devolvió una lista de transiciones.' });
+      throw new ApiError({
+        tipo: 'datos',
+        mensaje: 'La API no devolvió una lista de transiciones.',
+      });
     }
     return matriz.filter((fila) => fila.id_estado_origen === idEstadoOrigen);
   }
@@ -282,4 +297,4 @@ export function accionesDisponibles(transiciones, idEstadoActual, nombreRol) {
   return (transiciones ?? []).filter(
     (t) => t.id_estado_origen === idEstadoActual && t.roles_permitidos.includes(nombreRol)
   );
-}
+} 
