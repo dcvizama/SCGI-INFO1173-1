@@ -42,7 +42,12 @@ it('un supervisor solo puede asignar una incidencia clasificada en TI2', async (
   useIncident.mockReturnValue({
     assignIncident,
     loadTechnicians,
-    tecnicos: [{ id_usuario: 'tecnico-2', nombre: 'Ana', apellido: 'Soto' }],
+    tecnicos: [
+      { id_usuario: 'tecnico-2', nombre: 'Ana', apellido: 'Soto', rol: { nombre_rol: 'TECNICO' } },
+      { id_usuario: 'admin-1', nombre: 'Admin', rol: 'ADMINISTRADOR' },
+      { id_usuario: 'reportante-1', nombre: 'Reportante', rol: 'REPORTANTE' },
+      { id_usuario: 'tecnico-3', nombre: 'Inactivo', rol: 'TECNICO', estado: ' Inactivo ' },
+    ],
   });
   listarTransiciones.mockResolvedValue([
     { id_estado_origen: 1, id_estado_destino: 3, roles_permitidos: ['SUPERVISOR'] },
@@ -56,9 +61,16 @@ it('un supervisor solo puede asignar una incidencia clasificada en TI2', async (
     await vista.rerender(<AccionesTicket ticket={{ estado: { id_estado: 2 } }} />);
     expect(loadTechnicians).toHaveBeenCalled();
     expect(listarTransiciones).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
     await fireEvent.press(screen.getByText('Ana Soto'));
     await fireEvent.press(screen.getByText('Confirmar asignación'));
     expect(assignIncident).toHaveBeenCalledWith('tecnico-2');
+
+    assignIncident.mockClear();
+    useIncident.mockReturnValue({ assignIncident, loadTechnicians, tecnicos: [] });
+    await vista.rerender(<AccionesTicket ticket={{ estado: { id_estado: 2 } }} />);
+    await fireEvent.press(screen.getByText('Confirmar asignación'));
+    expect(assignIncident).not.toHaveBeenCalled();
   } finally {
     mockRol = 'Tecnico';
   }

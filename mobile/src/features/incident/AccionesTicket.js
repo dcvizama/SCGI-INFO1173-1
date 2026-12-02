@@ -8,6 +8,7 @@ import { normalizarRol } from '../../navigation/permissions';
 import {
   accionesDisponibles,
   COMENTARIO_MAX,
+  esTecnicoActivo,
   ESTADOS,
   listarTransiciones,
 } from '../../services/incidentService';
@@ -64,6 +65,12 @@ export default function AccionesTicket({ ticket }) {
     .filter((t) => t.id_estado_origen === estado)
     .map((t) => t.id_estado_destino);
   const asignable = esTi2 ? asignacionTi2 : destinos.includes(ESTADOS.ASIGNADA);
+  const tecnicosDisponibles = (tecnicos ?? []).filter(esTecnicoActivo);
+  const puedeAsignar =
+    !procesandoAccion &&
+    estadoTecnicos !== 'cargando' &&
+    !errorTecnicos &&
+    tecnicosDisponibles.some((tecnico) => (tecnico.id_usuario ?? tecnico.id) === idTecnico);
   useEffect(() => {
     if (asignable) loadTechnicians();
   }, [asignable, loadTechnicians]);
@@ -88,7 +95,7 @@ export default function AccionesTicket({ ticket }) {
       {asignable && (
         <>
           <TechnicianSelector
-            tecnicos={tecnicos ?? []}
+            tecnicos={tecnicosDisponibles}
             selectedId={idTecnico}
             cargando={estadoTecnicos === 'cargando'}
             disabled={procesandoAccion}
@@ -99,8 +106,8 @@ export default function AccionesTicket({ ticket }) {
           )}
           <Button
             title="Confirmar asignación"
-            disabled={!idTecnico || procesandoAccion}
-            onPress={() => assignIncident(idTecnico)}
+            disabled={!puedeAsignar}
+            onPress={() => puedeAsignar && assignIncident(idTecnico)}
           />
         </>
       )}

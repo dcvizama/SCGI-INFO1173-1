@@ -173,9 +173,13 @@ export async function listarIncidencias(filtros = {}) {
 // descartan las cuentas inactivas y las que tienen otro rol.
 export const LIMITE_TECNICOS = 50;
 
-function esTecnicoActivo(usuario) {
+export function esTecnicoActivo(usuario) {
   const rol = usuario?.rol?.nombre_rol ?? usuario?.rol;
-  return normalizarRol(rol) === ROLES.TECNICO && usuario.estado?.toLowerCase() !== 'inactivo';
+  return (
+    normalizarRol(rol) === ROLES.TECNICO &&
+    Boolean(usuario.id_usuario ?? usuario.id) &&
+    String(usuario.estado ?? '').trim().toLowerCase() !== 'inactivo'
+  );
 }
 
 export async function listarTecnicos() {
