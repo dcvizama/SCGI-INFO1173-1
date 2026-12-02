@@ -27,6 +27,7 @@ export default function AppTabs({ tabs = Object.keys(PANTALLAS), rol }) {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
+        ...(rol === 'Administrador' && { headerShown: false, tabBarStyle: { display: 'none' } }),
         tabBarIcon: ({ color, size }) => (
           <Ionicons name={PANTALLAS[route.name].icono} color={color} size={size} />
         ),

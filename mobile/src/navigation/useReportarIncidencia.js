@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { useIncident } from '../context/IncidentContext';
+import { estaDadoDeBaja } from '../services/assetService';
 import { puedeReportarIncidencia } from './permissions';
 import { RUTAS } from './routes';
 
@@ -24,6 +25,11 @@ export function useReportarIncidencia() {
 
       if (!activo) {
         Alert.alert('Falta el activo', 'Escanea o busca el activo antes de reportar.');
+        return false;
+      }
+
+      if (estaDadoDeBaja(activo)) {
+        Alert.alert('Activo dado de baja', 'Este activo ya no admite nuevos reportes.');
         return false;
       }
 

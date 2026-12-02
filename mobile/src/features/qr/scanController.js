@@ -1,6 +1,7 @@
 import { validarCodigoActivo } from './assetValidator';
 import { buscarActivo } from './assetService';
 import { guardarEscaneoEnMemoria } from './scanHistory';
+import { estaDadoDeBaja } from '../../services/assetService';
 
 export const orquestarEscaneo = async (codigo, rolUsuario) => {
   // 1. Solo TECNICO y REPORTANTE pueden escanear.
@@ -34,6 +35,15 @@ export const orquestarEscaneo = async (codigo, rolUsuario) => {
       };
     }
 
+    if (rolUsuario === 'REPORTANTE' && estaDadoDeBaja(activo)) {
+      return {
+        accion: 'alerta',
+        titulo: 'Activo dado de baja',
+        mensaje: 'Este activo ya no admite nuevos reportes.',
+        historial: nuevoHistorial,
+      };
+    }
+
     // 5. Enrutamiento según el rol. Incluimos idActivo (UUID) para crear incidencias.
     const base = {
       codigoValido: validacion.codigo,
@@ -44,7 +54,11 @@ export const orquestarEscaneo = async (codigo, rolUsuario) => {
     return rolUsuario === 'REPORTANTE'
       ? { accion: 'ir_a_incidencia', ...base }
       : { accion: 'ir_a_ficha_equipo', activo, ...base };
-  } catch (_error) {
-    return { accion: 'alerta', titulo: 'Error', mensaje: 'Problema de conexión con el servidor.' };
+  } catch (error) {
+    return {
+      accion: 'alerta',
+      titulo: 'No se pudo consultar el activo',
+      mensaje: error?.mensaje ?? 'Ocurrió un error al consultar el activo.',
+    };
   }
 };

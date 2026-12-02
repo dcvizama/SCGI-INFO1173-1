@@ -2,9 +2,10 @@ import { get } from '../../api/client';
 import { listarAvisosTi2, marcarAvisoTi2 } from '../avisosTi2';
 
 jest.mock('../../api/client', () => ({ get: jest.fn() }));
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
-);
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+}));
 
 const orden = { id_orden: 'o1', id_incidencia: 'i1', incidencia: { titulo: 'Proyector' }, fecha_creacion: '2026-11-29' };
 const tecnico = { usuario: 't1', rol: 'Tecnico' };

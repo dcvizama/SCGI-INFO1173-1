@@ -27,7 +27,9 @@ export default function AccionesTicket({ ticket }) {
   } = useIncident();
   const estado = ticket.estado?.id_estado;
   const rol = normalizarRol(user?.rol?.nombre_rol ?? user?.rol)?.toUpperCase();
-  const asignacionTi2 = usaTi2('incidencias') && rol === 'SUPERVISOR' && estado === 1;
+  const esTi2 = usaTi2('incidencias');
+  const asignacionTi2 =
+    esTi2 && rol === 'SUPERVISOR' && estado === ESTADOS.CLASIFICADA;
   const [comentario, setComentario] = useState('');
   const [idTecnico, seleccionar] = useState(null);
   const [intento, reintentar] = useState(0);
@@ -61,7 +63,7 @@ export default function AccionesTicket({ ticket }) {
   const destinos = opciones
     .filter((t) => t.id_estado_origen === estado)
     .map((t) => t.id_estado_destino);
-  const asignable = asignacionTi2 || destinos.includes(ESTADOS.ASIGNADA);
+  const asignable = esTi2 ? asignacionTi2 : destinos.includes(ESTADOS.ASIGNADA);
   useEffect(() => {
     if (asignable) loadTechnicians();
   }, [asignable, loadTechnicians]);

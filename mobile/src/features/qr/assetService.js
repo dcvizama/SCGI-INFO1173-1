@@ -7,7 +7,7 @@ import { obtenerActivoPorCodigoQr } from '../../services/assetService';
 // Otros errores (red, sesión, servidor) se propagan para que el controlador los maneje.
 export const buscarActivo = async (codigo) => {
   try {
-    return await obtenerActivoPorCodigoQr(codigo);
+    return await obtenerActivoPorCodigoQr(codigo, { actualizar: true });
   } catch (error) {
     if (error.status === 404) return null;
     throw error;

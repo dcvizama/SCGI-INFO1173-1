@@ -12,7 +12,8 @@ export default function SupervisionScreen() {
   const { user } = useAuth();
   const { tickets, estadoTickets, errorTickets, loadTickets } = useIncident();
   const abrir = useAbrirSeguimiento();
-  const [vista, elegir] = useState('asignar');
+  const esTi2 = usaTi2('incidencias');
+  const [vista, elegir] = useState(esTi2 ? 'clasificar' : 'asignar');
   useFocusEffect(
     useCallback(() => {
       loadTickets();
@@ -21,12 +22,18 @@ export default function SupervisionScreen() {
   const nombre = [user?.nombre, user?.apellido].filter(Boolean).join(' ');
   const iniciales = [user?.nombre?.[0], user?.apellido?.[0]].filter(Boolean).join('');
   const pendientes = tickets.filter((t) => t.estado?.id_estado === ESTADOS.PENDIENTE_REVISION);
-  const asignables = usaTi2('incidencias') ? pendientes : tickets.filter((t) =>
-    [ESTADOS.PENDIENTE_REVISION, ESTADOS.CLASIFICADA].includes(t.estado?.id_estado)
+  const asignables = tickets.filter((t) =>
+    t.estado?.id_estado === ESTADOS.CLASIFICADA ||
+    (!esTi2 && t.estado?.id_estado === ESTADOS.PENDIENTE_REVISION)
   );
   const revisar = tickets.filter((t) => t.estado?.id_estado === ESTADOS.RESUELTA);
   const listo = estadoTickets === 'listo';
-  const seleccion = vista === 'asignar' ? asignables : revisar;
+  const listas = {
+    clasificar: { tickets: pendientes, titulo: 'Tickets por clasificar' },
+    asignar: { tickets: asignables, titulo: 'Tickets por asignar' },
+    verificar: { tickets: revisar, titulo: 'Soluciones por verificar' },
+  };
+  const { tickets: seleccion, titulo } = listas[vista];
   return (
     <ScrollView style={s.fondo} contentContainerStyle={s.pagina}>
       <View style={s.header}>
@@ -51,6 +58,7 @@ export default function SupervisionScreen() {
       <Text style={s.seccion}>Acciones rápidas</Text>
       <View style={s.fila}>
         {[
+          ...(esTi2 ? [['clasificar', 'pricetag-outline', 'Clasificar']] : []),
           ['asignar', 'person-add-outline', 'Asignar técnico'],
           ['verificar', 'checkbox-outline', 'Verificar soluciones'],
         ].map(([id, icono, label]) => (
@@ -67,7 +75,7 @@ export default function SupervisionScreen() {
         ))}
       </View>
       <Text style={s.seccion}>
-        {vista === 'asignar' ? 'Tickets por asignar' : 'Soluciones por verificar'}
+        {titulo}
       </Text>
       {errorTickets ? (
         <Pressable accessibilityRole="button" onPress={() => loadTickets()} style={s.tarjeta}>

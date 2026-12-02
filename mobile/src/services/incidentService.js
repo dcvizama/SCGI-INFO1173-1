@@ -1,5 +1,6 @@
 import { ApiError, get, patch, post } from '../api/client';
 import { usaTi2 } from '../api/config';
+import { normalizarRol, ROLES } from '../navigation/permissions';
 import { MAX_FOTOS, subirImagen } from './cloudinaryService';
 
 // Servicio de incidencias. Usa las rutas del contrato OpenAPI v1.3.0.
@@ -7,9 +8,7 @@ import { MAX_FOTOS, subirImagen } from './cloudinaryService';
 //   obtener) se combinan en crearIncidencia, que es la que usa el IncidentContext.
 // - Ciclo de vida (RF5, RF6): bandeja, clasificación, asignación, cambio de
 //   estado y trazabilidad.
-// - Acuerdos con TI2 (entran al contrato en la v1.4.0): prioridad critica,
-//   clasificar también cambia la prioridad de una incidencia ya avanzada y se
-//   puede asignar técnico sin clasificar antes.
+// - TI2 admite prioridad crítica y exige clasificar antes de asignar un técnico.
 
 // Tipo de evidencia de las fotos (tabla TIPOS_EVIDENCIA). Debe coincidir
 // con los datos semilla de TI2 y del mock.
@@ -171,20 +170,25 @@ export async function listarIncidencias(filtros = {}) {
 // GET /usuarios?rol=TECNICO. Opciones del selector de técnico al asignar (RF5).
 // El mock responde un arreglo. TI2 pagina la lista ({ datos, totalPages }, 15 por
 // defecto y 50 como máximo): se piden 50 por página, se recorren todas y se
-// descartan los técnicos inactivos. El selector siempre recibe un arreglo.
+// descartan las cuentas inactivas y las que tienen otro rol.
 export const LIMITE_TECNICOS = 50;
+
+function esTecnicoActivo(usuario) {
+  const rol = usuario?.rol?.nombre_rol ?? usuario?.rol;
+  return normalizarRol(rol) === ROLES.TECNICO && usuario.estado?.toLowerCase() !== 'inactivo';
+}
 
 export async function listarTecnicos() {
   const params = { rol: 'TECNICO', limit: LIMITE_TECNICOS };
   let respuesta = await get('/usuarios', { params });
-  if (Array.isArray(respuesta)) return respuesta;
+  if (Array.isArray(respuesta)) return respuesta.filter(esTecnicoActivo);
 
   const tecnicos = [];
   for (let pagina = 1; ; pagina += 1) {
     if (!Array.isArray(respuesta?.datos)) {
       throw errorDeDatos('Formato inesperado del directorio de técnicos.');
     }
-    tecnicos.push(...respuesta.datos.filter((tecnico) => tecnico.estado !== 'inactivo'));
+    tecnicos.push(...respuesta.datos.filter(esTecnicoActivo));
 
     const totalPaginas = respuesta.totalPages ?? respuesta.totalPaginas ?? 1;
     if (pagina >= totalPaginas) return tecnicos;
@@ -212,8 +216,8 @@ export async function clasificarIncidencia(idIncidencia, clasificacion) {
   return patch(`${rutaIncidencia(idIncidencia)}/clasificacion`, cuerpo);
 }
 
-// POST /ordenes-trabajo (RF5). Asigna el técnico y la incidencia pasa a Asignada,
-// desde Pendiente de revision o desde Clasificada (no hace falta clasificar antes).
+// Asigna el técnico y la incidencia pasa a Asignada. TI2 exige el estado
+// Clasificada; el mock también admite Pendiente de revisión.
 // Después pide la incidencia actualizada, con su estado e id_tecnico_asignado.
 // - Si falla la asignación, lanza el ApiError (no se asignó nada).
 // - Si la asignación se hizo pero falla la lectura, NO lanza: repetir la
@@ -297,4 +301,4 @@ export function accionesDisponibles(transiciones, idEstadoActual, nombreRol) {
   return (transiciones ?? []).filter(
     (t) => t.id_estado_origen === idEstadoActual && t.roles_permitidos.includes(nombreRol)
   );
-} 
+}

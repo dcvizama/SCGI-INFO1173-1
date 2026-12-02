@@ -139,6 +139,9 @@ export function usaTi2(servicio) {
   return API.destino === DESTINOS.TI2 && !API.serviciosEnRespaldo.includes(servicio);
 }
 
+export const API_GATEWAY_TI2_DISPONIBLE =
+  API.destino === DESTINOS.TI2 && Boolean(limpiarUrl(ENTORNO.urlTi2));
+
 export const API_ROOT = API.raiz;
 export const API_RAICES = API.raices;
 export const API_ES_RESPALDO = API.respaldo;

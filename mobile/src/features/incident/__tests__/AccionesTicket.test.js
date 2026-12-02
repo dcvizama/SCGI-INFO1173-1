@@ -34,7 +34,7 @@ it('bloquea espacios y conserva el comentario si falla el cambio sin conexión',
   expect(screen.getByText('Sin conexión')).toBeTruthy();
 });
 
-it('un supervisor asigna un técnico a una incidencia reportada en TI2 sin consultar transiciones', async () => {
+it('un supervisor solo puede asignar una incidencia clasificada en TI2', async () => {
   mockRol = 'Supervisor';
   jest.clearAllMocks();
   const assignIncident = jest.fn();
@@ -44,10 +44,18 @@ it('un supervisor asigna un técnico a una incidencia reportada en TI2 sin consu
     loadTechnicians,
     tecnicos: [{ id_usuario: 'tecnico-2', nombre: 'Ana', apellido: 'Soto' }],
   });
+  listarTransiciones.mockResolvedValue([
+    { id_estado_origen: 1, id_estado_destino: 3, roles_permitidos: ['SUPERVISOR'] },
+  ]);
   try {
-    await render(<AccionesTicket ticket={{ estado: { id_estado: 1, nombre_estado: 'Reportada' } }} />);
+    const vista = await render(<AccionesTicket ticket={{ estado: { id_estado: 1 } }} />);
+    await screen.findByText('No hay acciones disponibles para tu rol en este estado.');
+    expect(screen.queryByText('Confirmar asignación')).toBeNull();
+    expect(loadTechnicians).not.toHaveBeenCalled();
+
+    await vista.rerender(<AccionesTicket ticket={{ estado: { id_estado: 2 } }} />);
     expect(loadTechnicians).toHaveBeenCalled();
-    expect(listarTransiciones).not.toHaveBeenCalled();
+    expect(listarTransiciones).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByText('Ana Soto'));
     await fireEvent.press(screen.getByText('Confirmar asignación'));
     expect(assignIncident).toHaveBeenCalledWith('tecnico-2');

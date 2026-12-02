@@ -41,6 +41,12 @@ export function normalizarActivo(activo) {
   return normalizado;
 }
 
+export function estaDadoDeBaja(activo) {
+  const estado = activo?.estado?.nombre_estado ?? activo?.estado;
+  return typeof estado === 'string' &&
+    estado.trim().toUpperCase().replace(/\s+/g, '_') === 'DADO_DE_BAJA';
+}
+
 // Formato de los identificadores del contrato (RNF7: claves primarias UUID).
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -65,10 +71,10 @@ export function limpiarCache() {
 
 // Escaneo: recibe el contenido del codigo QR y devuelve el activo.
 // Si el codigo no esta registrado, client.js lanza un ApiError con status 404.
-export async function obtenerActivoPorCodigoQr(codigoQr) {
+export async function obtenerActivoPorCodigoQr(codigoQr, { actualizar = false } = {}) {
   const guardado = cache.get(codigoQr);
 
-  if (guardado) return guardado;
+  if (guardado && !actualizar) return guardado;
 
   const activo = await get(`/activos/codigo-qr/${encodeURIComponent(codigoQr)}`);
 

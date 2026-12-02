@@ -110,10 +110,16 @@ describe('las rutas nuevas siguen a la conmutación de baseURL', () => {
 
 it('carga el directorio paginado de TI2, asigna y relee la incidencia', async () => {
   const app = cargarApp({ EXPO_PUBLIC_API_DESTINO: 'ti2', EXPO_PUBLIC_API_URL_TI2: TI2 });
-  const tecnico = { id_usuario: 'usuario-2', estado: 'activo' };
+  const tecnico = { id_usuario: 'usuario-2', rol: 'TECNICO', estado: 'activo' };
   const ticket = { id_incidencia: ID_INCIDENCIA, id_tecnico_asignado: tecnico.id_usuario };
   const cuerpos = [
-    { datos: [{ estado: 'inactivo' }], totalPaginas: 2 },
+    {
+      datos: [
+        { rol: 'TECNICO', estado: 'inactivo' },
+        { rol: 'REPORTANTE', estado: 'activo' },
+      ],
+      totalPaginas: 2,
+    },
     { datos: [tecnico], totalPaginas: 2 },
     { id_orden: 'orden-1' },
     ticket,
